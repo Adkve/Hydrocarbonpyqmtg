@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Practice Mode - MCQ Quiz</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .grid-item { transition: all 0.2s; cursor: pointer; }
+        .grid-item.active { border: 3px solid #2563eb; transform: scale(1.1); font-weight: bold; }
+        .grid-item.correct { background-color: #10b981; color: white; border-color: #059669; }
+        .grid-item.incorrect { background-color: #ef4444; color: white; border-color: #dc2626; }
+        .grid-item.viewed { background-color: #d1d5db; }
+        
+        .option-card { cursor: pointer; transition: all 0.2s; border: 2px solid #e5e7eb; }
+        .option-card:hover:not(.disabled) { border-color: #3b82f6; background-color: #eff6ff; }
+        .option-card.selected { border-color: #3b82f6; background-color: #dbeafe; }
+        .option-card.correct-ans { background-color: #d1fae5; border-color: #10b981; color: #065f46; }
+        .option-card.wrong-ans { background-color: #fee2e2; border-color: #ef4444; color: #991b1b; }
+        .disabled { cursor: not-allowed; opacity: 0.8; }
+        
+        @media (max-width: 768px) {
+            .grid-container { max-height: 200px; overflow-y: auto; }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen font-sans">
+
+    <header class="bg-white shadow-sm sticky top-0 z-40 p-4 border-b">
+        <div class="max-w-6xl mx-auto flex justify-between items-center">
+            <h1 class="text-xl font-black text-slate-800">PRACTICE MODE</h1>
+            <div class="flex gap-4 items-center">
+                <div class="bg-blue-50 px-4 py-1 rounded-full border border-blue-100">
+                    <span class="text-blue-600 font-bold" id="score-display">Score: 0/97</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto p-4 flex flex-col md:flex-row gap-6">
+        
+        <!-- Left: Question Area -->
+        <div class="flex-1 space-y-6">
+            <div id="question-card" class="bg-white rounded-2xl shadow-xl p-6 md:p-8 border border-slate-100 min-h-[400px] flex flex-col justify-between">
+                <div>
+                    <div class="flex justify-between items-center mb-6">
+                        <span class="bg-slate-800 text-white px-4 py-1 rounded-lg font-bold">Question #<span id="q-num-title">1</span></span>
+                        <span id="status-badge" class="hidden px-3 py-1 rounded text-sm font-bold uppercase"></span>
+                    </div>
+
+                    <h2 class="text-xl font-semibold text-slate-700 mb-8">Choose the correct option according to the answer key:</h2>
+
+                    <div id="options-container" class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
+                        <!-- Options injected here -->
+                    </div>
+                </div>
+
+                <div class="flex flex-col gap-3">
+                    <div id="feedback-msg" class="hidden p-4 rounded-xl text-center font-bold"></div>
+                    
+                    <div class="flex gap-4">
+                        <button id="submit-btn" onclick="submitCurrentAnswer()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-xl shadow-lg transition disabled:opacity-50 disabled:cursor-not-allowed">
+                            Submit Answer
+                        </button>
+                        <button id="next-btn" onclick="goToNextQuestion()" class="hidden flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-4 rounded-xl shadow-lg transition">
+                            Next Question →
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right: Navigation Grid -->
+        <div class="w-full md:w-80 space-y-4">
+            <div class="bg-white rounded-2xl shadow-md p-4 border border-slate-100">
+                <h3 class="font-bold text-slate-800 mb-3 flex items-center justify-between">
+                    Question Navigator
+                    <span class="text-xs font-normal text-slate-500">1 - 97</span>
+                </h3>
+                <div id="nav-grid" class="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-5 gap-2 grid-container">
+                    <!-- Grid items injected here -->
+                </div>
+                <div class="mt-6 space-y-2 border-t pt-4">
+                    <div class="flex items-center gap-2 text-xs font-medium text-slate-600">
+                        <div class="w-4 h-4 bg-emerald-500 rounded"></div> Correct
+                        <div class="w-4 h-4 bg-red-500 rounded ml-2"></div> Incorrect
+                        <div class="w-4 h-4 bg-blue-600 rounded ml-2"></div> Active
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const answerKey = {
+            1: "a", 2: "d", 3: "c", 4: "b", 5: "d", 6: "c", 7: "b", 8: "b", 9: "b", 10: "d",
+            11: "c", 12: "c", 13: "c", 14: "b", 15: "c", 16: "d", 17: "a", 18: "b", 19: "c", 20: "d",
+            21: "c", 22: "c", 23: "a", 24: "c", 25: "a", 26: "a", 27: "d", 28: "d", 29: "d", 30: "a",
+            31: "d", 32: "b", 33: "c", 34: "b", 35: "b", 36: "c", 37: "a", 38: "a", 39: "d", 40: "d",
+            41: "d", 42: "c", 43: "c", 44: "d", 45: "c", 46: "a", 47: "a", 48: "c", 49: "b", 50: "c",
+            51: "b", 52: "c", 53: "a", 54: "b", 55: "b", 56: "c", 57: "b", 58: "b", 59: "d", 60: "b",
+            61: "c", 62: "a", 63: "d", 64: "a", 65: "d", 66: "c", 67: "d", 68: "c", 69: "d", 70: "a",
+            71: "d", 72: "c", 73: "d", 74: "a", 75: "c", 76: "b", 77: "a", 78: "d", 79: "c", 80: "c",
+            81: "d", 82: "b", 83: "a", 84: "c", 85: "c", 86: "a", 87: "d", 88: "a", 89: "a", 90: "a",
+            91: "a", 92: "a", 93: "a", 94: "c", 95: "c", 96: "d", 97: "c"
+        };
+
+        let currentQuestion = 1;
+        let selectedOption = null;
+        let quizState = {}; // Stores { questionNum: { answered: true, isCorrect: true, chosen: 'a' } }
+        let score = 0;
+
+        const navGrid = document.getElementById('nav-grid');
+        const optionsContainer = document.getElementById('options-container');
+        const submitBtn = document.getElementById('submit-btn');
+        const nextBtn = document.getElementById('next-btn');
+        const feedbackMsg = document.getElementById('feedback-msg');
+
+        function init() {
+            // Build Nav Grid
+            navGrid.innerHTML = '';
+            for(let i=1; i<=97; i++) {
+                const item = document.createElement('div');
+                item.className = 'grid-item h-10 flex items-center justify-center rounded-lg border bg-white text-sm font-semibold shadow-sm';
+                item.id = `nav-${i}`;
+                item.innerText = i;
+                item.onclick = () => loadQuestion(i);
+                navGrid.appendChild(item);
+            }
+            loadQuestion(1);
+        }
+
+        function loadQuestion(num) {
+            currentQuestion = num;
+            selectedOption = null;
+            
+            // Update UI
+            document.querySelectorAll('.grid-item').forEach(el => el.classList.remove('active'));
+            document.getElementById(`nav-${num}`).classList.add('active');
+            document.getElementById('q-num-title').innerText = num;
+            
+            feedbackMsg.classList.add('hidden');
+            nextBtn.classList.add('hidden');
+            submitBtn.classList.remove('hidden');
+            submitBtn.disabled = true;
+
+            const state = quizState[num];
+            renderOptions(state);
+            
+            if (state && state.answered) {
+                showFeedback(state.isCorrect, state.chosen);
+                submitBtn.classList.add('hidden');
+                nextBtn.classList.remove('hidden');
+            }
+        }
+
+        function renderOptions(state) {
+            optionsContainer.innerHTML = '';
+            ['a', 'b', 'c', 'd'].forEach(opt => {
+                const card = document.createElement('div');
+                card.className = `option-card p-4 rounded-xl flex items-center gap-3 font-medium`;
+                card.id = `opt-${opt}`;
+                
+                // Styling if already answered
+                if (state && state.answered) {
+                    card.classList.add('disabled');
+                    if (opt === answerKey[currentQuestion]) card.classList.add('correct-ans');
+                    else if (opt === state.chosen) card.classList.add('wrong-ans');
+                } else {
+                    card.onclick = () => selectOption(opt);
+                }
+
+                card.innerHTML = `
+                    <div class="w-8 h-8 rounded-full border-2 border-current flex items-center justify-center uppercase font-bold text-xs">${opt}</div>
+                    <span>Option ${opt.toUpperCase()}</span>
+                `;
+                optionsContainer.appendChild(card);
+            });
+        }
+
+        function selectOption(opt) {
+            if (quizState[currentQuestion]?.answered) return;
+            
+            selectedOption = opt;
+            document.querySelectorAll('.option-card').forEach(el => el.classList.remove('selected'));
+            document.getElementById(`opt-${opt}`).classList.add('selected');
+            submitBtn.disabled = false;
+        }
+
+        function submitCurrentAnswer() {
+            if (!selectedOption) return;
+
+            const correct = answerKey[currentQuestion];
+            const isCorrect = (selectedOption === correct);
+            
+            // Update State
+            quizState[currentQuestion] = {
+                answered: true,
+                isCorrect: isCorrect,
+                chosen: selectedOption
+            };
+
+            if (isCorrect) score++;
+            
+            // Update Grid Color
+            const navItem = document.getElementById(`nav-${currentQuestion}`);
+            navItem.classList.add(isCorrect ? 'correct' : 'incorrect');
+
+            // Update UI
+            showFeedback(isCorrect, selectedOption);
+            renderOptions(quizState[currentQuestion]);
+            updateScore();
+            
+            submitBtn.classList.add('hidden');
+            nextBtn.classList.remove('hidden');
+        }
+
+        function showFeedback(isCorrect, chosen) {
+            feedbackMsg.classList.remove('hidden', 'bg-emerald-100', 'text-emerald-700', 'bg-red-100', 'text-red-700');
+            
+            if (isCorrect) {
+                feedbackMsg.classList.add('bg-emerald-100', 'text-emerald-700');
+                feedbackMsg.innerHTML = `✨ Very Good! Correct Answer is (${chosen.toUpperCase()})`;
+            } else {
+                feedbackMsg.classList.add('bg-red-100', 'text-red-700');
+                feedbackMsg.innerHTML = `❌ Wrong! Correct Answer is (${answerKey[currentQuestion].toUpperCase()})`;
+            }
+        }
+
+        function goToNextQuestion() {
+            if (currentQuestion < 97) {
+                loadQuestion(currentQuestion + 1);
+            } else {
+                alert("Sabhie sawal pure ho chuke hain! Aapka final score: " + score);
+            }
+        }
+
+        function updateScore() {
+            document.getElementById('score-display').innerText = `Score: ${score}/97`;
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
+
